@@ -712,7 +712,8 @@ results:
 
           ?lot crm:P102_has_title ?tnS .
           ?tnS rdfs:label ?titleSort .
-          FILTER(STRLEN(STR(?titleSort)) > 0)
+          # confronto sull'id del vocabolario, senza leggere i 670k testi: ~1.8s vs ~6.3s a freddo con STRLEN(STR())
+          FILTER(?titleSort != "")
 
           # set di lotti di cataloghi revisionati: precalcolato da scripts/build_reviewed_sets.py
           OPTIONAL {
@@ -741,24 +742,27 @@ results:
           crm:P2_has_type zac:validated .
         ?agent rdfs:label ?authorLabel0 .
       }
+      # filtri su stringhe e REPLACE fuori dagli OPTIONAL: valutati solo sulle righe
+      # dei 50 lotti, non su tutto il dataset (~5.3s → ~2.4s a freddo)
       OPTIONAL {
         ?lot crm:P2_has_type ?otype .
-        FILTER(STRSTARTS(STR(?otype), "http://w3id.org/zac/type/"))
         ?otypeA crm:P140_assigned_attribute_to ?lot ;
                 crm:P141_assigned ?otype ;
                 crm:P2_has_type zac:validated .
-        ?otype rdfs:label ?typeLabel0 .
-        FILTER(!CONTAINS(?typeLabel0, ";"))                         # to be removed in future
-        FILTER(UCASE(?typeLabel0) = STR(?typeLabel0))
+        ?otype rdfs:label ?typeLabelRaw .
       }
+      BIND(IF(STRSTARTS(STR(?otype), "http://w3id.org/zac/type/")
+              && !CONTAINS(?typeLabelRaw, ";")                      # to be removed in future
+              && UCASE(?typeLabelRaw) = STR(?typeLabelRaw), ?typeLabelRaw, ?nessuno) AS ?typeLabel0)
       OPTIONAL {
         ?lots crm:P46_is_composed_of ?lot ;
               crm:P2_has_type aat:300411307 .
         ?auction crm:P16_used_specific_object ?lots ;
                 crm:P2_has_type aat:300054751 ;
                 rdfs:label ?auctionLabel0 .
-        BIND(REPLACE(STR(?auction), "^.*/", "") AS ?auctionSlug0)
       }
+      # label resta DENTRO l'OPTIONAL: fuori, con ?auction non legato, abbina tutte le rdfs:label
+      BIND(REPLACE(STR(?auction), "^.*/", "") AS ?auctionSlug0)
     }
     GROUP BY ?lot ?title ?rev
     ORDER BY DESC(?rev) {ORDER}
