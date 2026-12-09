@@ -18,6 +18,7 @@ BASE_URI                 = http://w3id.org/zac/
 INDEX_DESCRIPTION        = ZAC auction catalogues 1860-1940
 INDEX_PREFIX             = /index/zac
 STXXL_MEMORY             = 2G
+TEXT_INDEX               = from_literals
 SETTINGS_JSON            = { "languages-internal": [], "ascii-prefixes-only": false, "num-triples-per-batch": 500000 }
 
 [server]
@@ -27,6 +28,7 @@ MEMORY_FOR_QUERIES       = 2G
 CACHE_MAX_SIZE           = 1G
 NUM_SIMULTANEOUS_QUERIES = 4
 TIMEOUT                  = 30s
+USE_TEXT_INDEX           = yes
 
 [runtime]
 SYSTEM                   = docker

@@ -2,7 +2,7 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 
-##################### SECOLI ############################ 
+##################### SECOLI ############################
 
 aat:300404493 rdfs:label "Sec. I" .
 aat:300404494 rdfs:label "Sec. II" .
@@ -24,3 +24,30 @@ aat:300404511 rdfs:label "Sec. XVII" .
 aat:300404512 rdfs:label "Sec. XVIII" .
 aat:300404513 rdfs:label "Sec. XIX" .
 aat:300404514 rdfs:label "Sec. XX" .
+
+##################  IIIF AGGIUNTI MANUALMENTE, NON FORNITI DA AMS HISTORICA #############################################
+
+<http://w3id.org/zac/15446> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/d4de5445-e031-4120-887a-26415470cd52/manifest> .
+<http://w3id.org/zac/41652> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/8fdec744-5d42-4915-8014-878f69db1d14/manifest> .
+<http://w3id.org/zac/41661> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/7f481bd3-2198-43d1-b826-ac15f8903301/manifest> .
+<http://w3id.org/zac/44982> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/1e2c8a22-02b3-4b28-bb83-b1ab264d7594/manifest> .
+<http://w3id.org/zac/5671> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/5f44615f-3e10-4ddb-a40d-72522ae706dd/manifest> .
+<http://w3id.org/zac/81843> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/5fdab8c0-ba3e-4506-8e77-0e46077d1fba/manifest> .
+<http://w3id.org/zac/81908> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/8d7da6df-00af-475e-a0ea-3c316741ba21/manifest> .
+<http://w3id.org/zac/81926> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/728ce063-a548-4eb5-a7e9-a0823abd2966/manifest> .
+<http://w3id.org/zac/83700> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/14e32a0c-a7ea-466b-bf0d-184140a11e68/manifest> .
+<http://w3id.org/zac/83751> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/5ed51192-443c-4b53-9020-50357ed1c12f/manifest> .
+<http://w3id.org/zac/83931> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/2fbb3fa7-bd07-4ea7-8bb7-03d9ead5343f/manifest> .
+<http://w3id.org/zac/84897> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/445e5263-4f5e-4842-876f-ea00de8c20a9/manifest> .
+<http://w3id.org/zac/87370> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/c68b997f-a12c-4a66-a0e1-1eb9fa50785b/manifest> .
+<http://w3id.org/zac/87986> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/a462b7a5-c362-4895-b870-a0c158183805/manifest> .
+<http://w3id.org/zac/88123> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/57d12b82-d207-4aaf-af53-dff0e0b739bb/manifest> .
+<http://w3id.org/zac/88201> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/50fbacfc-5182-4427-b55e-51a21b7efca2/manifest> .
+<http://w3id.org/zac/88357> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/e47ca0d7-4b56-4836-86c5-4f8b43a9af6d/manifest> .
+<http://w3id.org/zac/b14151> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/a065be79-6c6e-4991-bf7f-8eb73747ecb2/manifest> .
+<http://w3id.org/zac/b15431> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/fedde7af-2287-4b2e-9e11-78706412ed6b/manifest> .
+<http://w3id.org/zac/b2246> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/c75ff0bc-f7fa-4aa3-9bf4-15e53040a8d6/manifest> .
+<http://w3id.org/zac/b2248> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/559d9453-8943-4c73-ada0-5726482d6837/manifest> .
+<http://w3id.org/zac/b3522> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/9bf5ea6f-72cd-4d9b-9d7f-5230d72203a8/manifest> .
+<http://w3id.org/zac/83626> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/b96636fd-f4fe-453e-bed1-d481b182f6e8/manifest> .
+

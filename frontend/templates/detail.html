@@ -215,11 +215,7 @@
             {% if block.card == "catalogo" %}
               <a href="{{ base_path }}/cataloghi/{{ it.doc_id }}" class="result-card-grid">
                 <div class="card-cover">
-                  {% if it.thumb %}
-                    <img src="{{ it.thumb }}" alt="" loading="lazy">
-                  {% else %}
-                    <div class="thumb-placeholder"></div>
-                  {% endif %}
+                  <div class="row-thumb" data-thumb-uri="{{ it.uri }}"><div class="thumb-placeholder"></div></div>
                 </div>
                 <div class="card-body">
                   <div class="card-title">{{ it.title }}</div>
@@ -231,11 +227,7 @@
             {% elif block.card == "evento" %}
               <a href="{{ base_path }}/aste/{{ it.slug }}" class="result-card-grid">
                 <div class="card-cover">
-                  {% if it.thumb %}
-                    <img src="{{ it.thumb }}" alt="" loading="lazy">
-                  {% else %}
-                    <div class="thumb-placeholder"></div>
-                  {% endif %}
+                  <div class="row-thumb" data-thumb-uri="{{ it.uri }}"><div class="thumb-placeholder"></div></div>
                 </div>
                 <div class="card-body">
                   <div class="card-title">{{ it.label }}</div>
@@ -299,7 +291,11 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ base_path }}/static/js/thumbs.js"></script>
 <script>
+  /* Copertine dei correlati catalogo/asta: caricate nel browser quando entrano nello schermo */
+  hydrateThumbs();
+
   /* Caroselli dei correlati: frecce, sfumature ai bordi, "1–4 di 19" e barra
      di posizione al posto della barra di scorrimento del browser */
   document.querySelectorAll('[data-carousel]').forEach(function (shell) {

@@ -13,13 +13,17 @@ services:
           if [ -f /index/.build_done ]; then
             echo 'Indice già presente, skip.';
           else
+            echo 'Set di lotti revisionati...' &&
+            python3 /scripts/build_reviewed_sets.py /data /index/reviewed_sets.ttl &&
             echo 'Costruzione indice...' &&
             qlever-index -p false \
               -s /data/settings.json \
               -m "3 GB" \
               --vocabulary-type on-disk-compressed \
+              --text-words-from-literals \
               -f /data/zac_catalogues_metadata_8_7_2026.ttl -F ttl \
               -f /data/additional_metadata.ttl -F ttl \
+              -f /index/reviewed_sets.ttl -F ttl \
               -f /data/lots_chuncks/zac_lot_descriptions_part1.nt -F nt \
               -f /data/lots_chuncks/zac_lot_descriptions_part2.nt -F nt \
               -f /data/lots_chuncks/zac_lot_descriptions_part3.nt -F nt \
@@ -56,6 +60,7 @@ services:
           fi
       volumes:
         - ./data:/data:ro
+        - ./scripts:/scripts:ro
         - qlever-index:/index
       networks:
         - zac-net
@@ -72,9 +77,11 @@ services:
         qlever-server \
           -i /index/zac \
           -p 7001 \
+          --text \
           -m "2 GB" \
           -c "1 GB" \
           -e "256 MB" \
+          -k 20000 \
           -j 4
     volumes:
       - qlever-index:/index

@@ -7,6 +7,7 @@ prefixes: |
   PREFIX aat: <http://vocab.getty.edu/aat/>
   PREFIX zac: <http://w3id.org/zac/>
   PREFIX la: <https://linked.art/ns/terms/>
+  PREFIX ql: <http://qlever.cs.uni-freiburg.de/builtin-functions/>
 
 # ─────────────────────────────────────────
 # FACET VALUE QUERIES
@@ -399,10 +400,23 @@ filter_snippets:
 
   # Ricerca libera per parola chiave — usata dalla barra di ricerca
   # Effettua la corrispondenza su: etichetta asta, casa d'asta, banditore, luogo
+  # Usa il text index QLever (literal → parole); {text_value} = parole già normalizzate da FilterEngine.apply_search
   eventi_asta___search:
     text_search: |
-      ?auction rdfs:label ?searchLabel .
-      FILTER(CONTAINS(LCASE(STR(?searchLabel)), LCASE("{text_value}")))
+      { ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel . ?auction rdfs:label ?searchLabel }
+      UNION {
+        ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel .
+        ?auction crm:P9_consists_of ?srchOrg .
+        ?srchOrg crm:P2_has_type zac:auction_organisation ;
+          crm:P14_carried_out_by/rdfs:label ?searchLabel .
+      }
+      UNION {
+        ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel .
+        ?auction crm:P9_consists_of ?srchAuctioneering .
+        ?srchAuctioneering crm:P2_has_type zac:auctioneering ;
+          crm:P14_carried_out_by/rdfs:label ?searchLabel .
+      }
+      UNION { ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel . ?auction crm:P7_took_place_at/rdfs:label ?searchLabel }
 
   lotti__da_asta:
     multiselect: |
@@ -455,12 +469,19 @@ filter_snippets:
       VALUES ?obj_type_f { {values_clause} }
 
   # Ricerca libera per parola chiave — usata dalla barra di ricerca
-  # Effettua la corrispondenza su: titolo (ma dovrebbe anche.. sottotitolo, identificativo, autori/casa d'asta)
+  # Effettua la corrispondenza su: titoli (primario e secondario), casa d'asta, autori, luogo dell'asta
   cataloghi___search:
     text_search: |
-      ?doc crm:P102_has_title ?searchTitleNode .
-      ?searchTitleNode rdfs:label ?searchLabel .
-      FILTER(CONTAINS(LCASE(STR(?searchLabel)), LCASE("{text_value}")))
+      { ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel . ?doc crm:P102_has_title/rdfs:label ?searchLabel }
+      UNION { ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel . ?doc crm:P94i_was_created_by/crm:P14_carried_out_by/rdfs:label ?searchLabel }
+      UNION {
+        ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel .
+        ?doc crm:P94i_was_created_by ?srchCr .
+        ?srchAsg a crm:E13_Attribute_Assignment ;
+          crm:P140_assigned_attribute_to ?srchCr ;
+          crm:P141_assigned/rdfs:label ?searchLabel .
+      }
+      UNION { ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel . ?doc crm:P70_documents/crm:P7_took_place_at/rdfs:label ?searchLabel }
 
   lotti__da_catalogo:
     multiselect: |
@@ -502,10 +523,25 @@ filter_snippets:
                 crm:P141_assigned ?otype_f ;
                 crm:P2_has_type zac:validated .
 
+  # Effettua la corrispondenza su: label/descrizione, titolo, artista/scuola validati, tipologia validata
   lotti___search:
     text_search: |
-      ?lot rdfs:label ?searchLabel .
-      FILTER(CONTAINS(LCASE(STR(?searchLabel)), LCASE("{text_value}")))
+      { ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel . ?lot rdfs:label ?searchLabel }
+      UNION { ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel . ?lot crm:P102_has_title/rdfs:label ?searchLabel }
+      UNION {
+        ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel .
+        ?lot crm:P94i_was_created_by ?srchCr .
+        ?srchCr crm:P2_has_type zac:validated ;
+          crm:P14_carried_out_by/rdfs:label ?searchLabel .
+      }
+      UNION {
+        ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel .
+        ?lot crm:P2_has_type ?srchType .
+        ?srchTypeA crm:P140_assigned_attribute_to ?lot ;
+          crm:P141_assigned ?srchType ;
+          crm:P2_has_type zac:validated .
+        ?srchType rdfs:label ?searchLabel .
+      }
 
 # ─────────────────────────────────────────
 # MAIN RESULT QUERIES
@@ -658,7 +694,8 @@ results:
     GROUP BY ?ref
 
   lotto: |
-    SELECT ?lot ?title ?rev ?lotNum 
+    SELECT ?lot ?title ?rev
+           (SAMPLE(?displayTitle0) AS ?displayTitle)
            (SAMPLE(?label0)        AS ?label)
            (SAMPLE(?img0)          AS ?img)
            (GROUP_CONCAT(DISTINCT ?authorLabel0; separator=" , ") AS ?authorLabel) 
@@ -669,7 +706,6 @@ results:
       {
         SELECT ?lot (MIN(?titleSort) AS ?title)
                     (MAX(COALESCE(?revFlag, 0)) AS ?rev)
-                    (MIN(?lotNum0) AS ?lotNum)
         WHERE {
           ?lot a la:Set ;
                crm:P1_is_identified_by ?idNode .
@@ -678,14 +714,9 @@ results:
           ?tnS rdfs:label ?titleSort .
           FILTER(STRLEN(STR(?titleSort)) > 0)
 
-          BIND(COALESCE(xsd:integer(REPLACE(STR(?lot), "^.*_lot_", "")), 999999) AS ?lotNum0)
-
+          # set di lotti di cataloghi revisionati: precalcolato da scripts/build_reviewed_sets.py
           OPTIONAL {
             ?setR crm:P46_is_composed_of ?lot ;
-                  crm:P2_has_type aat:300411307 .
-            ?auctionR crm:P16_used_specific_object ?setR ;
-                      crm:P2_has_type aat:300054751 .
-            ?docR crm:P70_documents ?auctionR ;
                   crm:P2_has_type zac:reviewed .
             BIND(1 AS ?revFlag)
           }
@@ -698,6 +729,12 @@ results:
       }
       OPTIONAL { ?lot rdfs:label ?label0 }
       OPTIONAL { ?lot crm:P138i_has_representation ?img0 }
+      # "N. Titolo" — N = label dell'identificativo zac:lot_number
+      OPTIONAL {
+        ?lot crm:P1_is_identified_by ?lnI .
+        ?lnI crm:P2_has_type zac:lot_number ; rdfs:label ?lotNo0 .
+      }
+      BIND(COALESCE(CONCAT(STR(?lotNo0), ". ", ?title), ?title) AS ?displayTitle0)
       OPTIONAL {
         ?lot crm:P94i_was_created_by ?cr .
         ?cr crm:P14_carried_out_by ?agent ;
@@ -723,7 +760,7 @@ results:
         BIND(REPLACE(STR(?auction), "^.*/", "") AS ?auctionSlug0)
       }
     }
-    GROUP BY ?lot ?title ?rev ?lotNum
+    GROUP BY ?lot ?title ?rev
     ORDER BY DESC(?rev) {ORDER}
 
   lotto_count: |
@@ -889,17 +926,24 @@ detail:
     ORDER BY ?title
 
   catalogo_related_lotti: |
-    SELECT DISTINCT ?uri ?label ?img
+    SELECT DISTINCT ?uri ?label ?img ?lotSort
     WHERE {
         <{me}> crm:P70_documents ?auction .
         ?auction crm:P16_used_specific_object ?set .
         ?set a la:Set ;
           crm:P2_has_type aat:300411307 ;
           crm:P46_is_composed_of ?uri .
-        OPTIONAL { ?uri rdfs:label ?label }
+        OPTIONAL { ?uri rdfs:label ?label0 }
         OPTIONAL { ?uri crm:P138i_has_representation ?img }
+        # "N. Titolo" — N = label dell'identificativo zac:lot_number
+        OPTIONAL {
+          ?uri crm:P1_is_identified_by ?lnI .
+          ?lnI crm:P2_has_type zac:lot_number ; rdfs:label ?lotNo .
+        }
+        BIND(COALESCE(CONCAT(STR(?lotNo), ". ", ?label0), ?label0) AS ?label)
+        BIND(xsd:integer(REPLACE(STR(?lotNo), "^(\\d+).*", "$1")) AS ?lotSort)
     }
-    ORDER BY ?uri
+    ORDER BY ?lotSort ?uri
 
   # ── EVENTO ─────────────────────────────────────────────────────
  
@@ -1075,16 +1119,23 @@ detail:
     ORDER BY ?yearLabel
     
   evento_related_lotti: |
-    SELECT DISTINCT ?uri ?label ?img
+    SELECT DISTINCT ?uri ?label ?img ?lotSort
     WHERE {
         <{me}> crm:P16_used_specific_object ?set .
         ?set a la:Set ;
           crm:P2_has_type aat:300411307 ;
           crm:P46_is_composed_of ?uri .
-        OPTIONAL { ?uri rdfs:label ?label }
+        OPTIONAL { ?uri rdfs:label ?label0 }
         OPTIONAL { ?uri crm:P138i_has_representation ?img }
+        # "N. Titolo" — N = label dell'identificativo zac:lot_number
+        OPTIONAL {
+          ?uri crm:P1_is_identified_by ?lnI .
+          ?lnI crm:P2_has_type zac:lot_number ; rdfs:label ?lotNo .
+        }
+        BIND(COALESCE(CONCAT(STR(?lotNo), ". ", ?label0), ?label0) AS ?label)
+        BIND(xsd:integer(REPLACE(STR(?lotNo), "^(\\d+).*", "$1")) AS ?lotSort)
     }
-    ORDER BY ?uri
+    ORDER BY ?lotSort ?uri
 
   # ── LOTTO ──────────────────────────────────────────────────────
 
@@ -1205,8 +1256,9 @@ detail:
                rdfs:label ?lotNumL .
         BIND(xsd:integer(REPLACE(STR(?lotNumL), "^(\\d+).*", "$1")) AS ?lotNum)
 
-        OPTIONAL { ?uri rdfs:label ?label }
+        OPTIONAL { ?uri rdfs:label ?label0 }
         OPTIONAL { ?uri crm:P138i_has_representation ?img }
+        BIND(COALESCE(CONCAT(STR(?lotNumL), ". ", ?label0), ?label0) AS ?label)
 
         BIND(IF(?uri = <{me}>, "me",
              IF(?lotNum < ?meNum, "prec", "succ")) AS ?pos)

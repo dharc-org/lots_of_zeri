@@ -729,22 +729,8 @@ def _register_detail_route(tab_id, tab_cfg, route_cfg, cfg):
             except Exception as e:
                 log.warning(f"related {block_id}: {e}")
 
-        # ── Thumbnail per i correlati catalogo/evento (i lotti hanno già ?img) ──
-        cards = {b["id"]: b["card"] for b in cfg_view.get("related", [])}
-        thumb_rows = [r for bid, rows in related_rows.items()
-                      if cards.get(bid) in ("catalogo", "evento")
-                      for r in rows if r.get("uri")]
-        if thumb_rows:
-            try:
-                uris = list(dict.fromkeys(r["uri"] for r in thumb_rows))
-                thumbs = await sparql.thumbnails_batch(uris, cache=request.app.state.cache)
-                for r in thumb_rows:
-                    r["thumb"] = iiif_sized(thumbs.get(r["uri"]), 480)
-            except Exception as e:
-                log.warning(f"related thumbs: {e}")
-                for r in thumb_rows:
-                    r["thumb"] = None      # mai un manifest nell'<img>
-        
+        # Copertine dei correlati catalogo/evento: le carica il browser via /api/thumbs
+        # (static/js/thumbs.js), non più qui — evita N fetch di manifest prima di rispondere.
 
         # ── Merge config + dati → view ──────────────────────────────
         view = build_view(_kind, cfg_view,  uri=uri, scalars=scalars,
@@ -760,7 +746,7 @@ def _register_detail_route(tab_id, tab_cfg, route_cfg, cfg):
 @router.get("/api/thumbs")
 async def api_thumbs(request: Request, uris: list[str] = Query([])):
     sparql = request.app.state.sparql
-    cache  = request.app.state.cache
+    cache  = request.app.state.thumb_cache
     # dedup + solo URI ZAC ben formati (finiscono dentro <…> nella query SPARQL)
     clean = [u for u in dict.fromkeys(uris)
              if u.startswith("http://w3id.org/zac/") and not any(c in u for c in '<>"{}|\\^` ')]

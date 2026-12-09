@@ -253,7 +253,7 @@ lotti:
         - { kind: cross, route: /aste, slug_field: auction_slug, label: "Sfoglia il catalogo →", class: row-catalog-link }
         - { kind: external, field: zeri_url, label: "Scheda Zeri", icon: "ph ph-link", class: row-zeri-link }
     result_fields:
-      title:         "title"
+      title:         "displayTitle"   # "N. Titolo"
       label:         "label"
       author_label:  "authorLabel" # generico, prede sia scuole che artisti
       img:           "img"
@@ -261,7 +261,7 @@ lotti:
       auction_label: "auctionLabel"
       auction_slug:  "auctionSlug"
     sort_fields:
-      mix:       { order: "ASC(?lotNum) ASC(?lot)", label: "In evidenza (Revisionato)" }
+      mix:       { order: "ASC(?lot)", label: "In evidenza (Revisionato)" }
       name_asc:  { order: "ASC(?title)",  label: "Nome A–Z (Revisionato)" }
       name_desc: { order: "DESC(?title) ", label: "Nome Z–A (Revisionato)" }
     default_sort: "mix"

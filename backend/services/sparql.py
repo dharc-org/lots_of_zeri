@@ -183,7 +183,8 @@ class SparqlService:
                     result[u] = None          # errore transitorio: niente cache
                     continue
                 result[u] = t
-                if cache is not None:
+                # link diretto all'immagine (lotti): niente fetch da risparmiare, non occupa la cache
+                if cache is not None and t != manifest_map.get(u):
                     cache.set(f"thumb:{u}", t if t is not None else "__none__", ttl=86400)
 
         return result
@@ -198,6 +199,21 @@ class SparqlError(Exception):
 
 
 # ─── Config-Driven Filter Engine ────────────────────────────
+
+def search_words(text: Optional[str]) -> str:
+    """Testo libero → parole per ql:contains-word: minuscole, solo alfanumeriche
+    (niente injection), tutte in AND, prefix match ('*') sull'ultima."""
+    tokens = re.findall(r"\w+", (text or "").lower())
+    if not tokens:
+        return ""
+    tokens[-1] += "*"
+    return " ".join(tokens)
+
+
+assert search_words('  Sotheby "& Co.\n') == "sotheby co*"
+assert search_words("Café d'Orsay") == "café d orsay*"
+assert search_words(' "; } ') == ""
+
 
 class FilterEngine:
     """
@@ -266,12 +282,13 @@ class FilterEngine:
         Applica la ricerca libera per parola chiave (barra di ricerca).
         Usa lo snippet '{tab}___search' / 'text_search' definito in
         sparql_queries.yaml (facet_id convenzionale "_search").
+        Il testo diventa parole per ql:contains-word (text index QLever).
         """
-        if text:
+        words = search_words(text)
+        if words:
             snippet = self._config.get_filter_snippet(self._tab, "_search", "text_search")
             if snippet:
-                escaped = text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
-                self._clauses.append(snippet.replace("{text_value}", escaped))
+                self._clauses.append(snippet.replace("{text_value}", words))
         return self
 
     def build(self) -> str:

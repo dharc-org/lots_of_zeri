@@ -276,6 +276,7 @@ def build_view(
                         continue
                     seen.add(u)
                     items.append({
+                        "uri":    u,
                         "doc_id": r.get("docId"),
                         "title":  r.get("title") or r.get("docId") or u,
                         "year":   r.get("year"),
@@ -289,6 +290,7 @@ def build_view(
                         continue
                     seen.add(u)
                     items.append({
+                        "uri":   u,
                         "slug":  u.rstrip("/").split("/")[-1],
                         "label": r.get("label") or u,
                         "house": r.get("house"),

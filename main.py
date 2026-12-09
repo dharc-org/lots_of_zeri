@@ -65,6 +65,8 @@ async def lifespan(app: FastAPI):
         endpoint=ts["endpoint"], named_graph=ts["named_graph"]
     )
     app.state.cache = CacheService()
+    # miniature cataloghi/aste (base IIIF dal manifest Historica): cache propria, ~200 B a voce
+    app.state.thumb_cache = CacheService(max_items=20000)
     yield
     await app.state.sparql.close()
 
