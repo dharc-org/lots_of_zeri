@@ -17,7 +17,7 @@ from fastapi import APIRouter, Request, Query
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 
-from backend.services.sparql import FilterEngine, iiif_sized
+from backend.services.sparql import FilterEngine, SparqlTimeout, iiif_sized
 from backend.services.detail_view import build_view, _esc_sparql_literal
 
 log    = logging.getLogger("zac.browse")
@@ -370,9 +370,10 @@ def _register_list_route(tab_id, tab_cfg, route_cfg, cfg):
         count_q = pfx + engine.build_query(cfg.get_results_query(route_cfg["count_query"]), 0, 0)
         data_q  = pfx + engine.build_query(cfg.get_results_query(route_cfg["results_query"]), PAGE_SIZE, 0, order_by)
         
+        uri_var = route_cfg.get("uri_var", "uri")
         facet_tasks = [
             _facet_values(sparql, cfg, tab_id, facet_id,
-                        _build_engine(cfg, tab_id, params, skip_facet=facet_id).build())
+                        _build_engine(cfg, tab_id, params, skip_facet=facet_id).build_isolated(uri_var))
             for facet_id in all_facets
         ]
 
@@ -416,7 +417,7 @@ def _register_list_route(tab_id, tab_cfg, route_cfg, cfg):
         for fid, fcfg in facets.items():
             if fcfg.get("type") != "range":
                 continue
-            range_filter = _build_engine(cfg, tab_id, params, skip_facet=fid).build()
+            range_filter = _build_engine(cfg, tab_id, params, skip_facet=fid).build_isolated(uri_var)
             rng = await _facet_range(sparql, cfg, tab_id, fid, range_filter)
             if rng:
                 dynamic_ranges[fid] = rng
@@ -426,6 +427,7 @@ def _register_list_route(tab_id, tab_cfg, route_cfg, cfg):
                     facet_distributions[fid] = dist
         count_res = results[len(all_facets)]
         data_res  = results[len(all_facets) + 1]
+        timed_out = isinstance(data_res, SparqlTimeout)
         if isinstance(count_res, Exception):
             log.error(f"Count: {count_res}"); count_res = [{}]
         if isinstance(data_res, Exception):
@@ -502,6 +504,7 @@ def _register_list_route(tab_id, tab_cfg, route_cfg, cfg):
             "total":          total,
             "loaded":         len(items),
             "page_size":      PAGE_SIZE,
+            "timed_out":      timed_out,
         })
 
 
@@ -528,11 +531,12 @@ def _register_api_route(tab_id, tab_cfg, route_cfg, cfg):
 
         try:
             data_res = await sparql.select(data_q)
+        except SparqlTimeout:
+            return JSONResponse({"detail": "timeout"}, status_code=504)
         except Exception as e:
             log.error(f"API results: {e}")
             data_res = []
 
-        items = _extract_items(data_res, _route_cfg)
         items = _extract_items(data_res, _route_cfg)
         return JSONResponse(content={
             "items":    items,

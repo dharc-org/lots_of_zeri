@@ -32,6 +32,7 @@
       <button type="submit" form="facet-form" class="search-btn" aria-label="Cerca">
         <i class="bi bi-search"></i>
       </button>
+      <span id="search-q-hint" class="search-hint" role="status">Scrivi almeno una parola con più di due lettere.</span>
     </div>
     <a href="{{ base_path }}/guida-alla-ricerca" class="search-help">
       Guida alla ricerca <i class="ph ph-arrow-right"></i>
@@ -301,7 +302,11 @@
     {% else %}
     <div class="empty-state">
       <i class="{{ icon }}"></i>
+      {% if timed_out %}
+      <p>La ricerca richiede troppo tempo. Raffina la richiesta: usa meno parole o aggiungi un filtro.</p>
+      {% else %}
       <p>Nessun risultato trovato.</p>
+      {% endif %}
       <a href="{{ base_path }}{{ tab_route }}" class="btn-reset">Rimuovi i filtri</a>
     </div>
     {% endif %}
@@ -317,6 +322,39 @@
 
 {% block scripts %}
 <script src="{{ base_path }}/static/js/thumbs.js"></script>
+<script>
+/* Ricerca: serve almeno una parola di 3+ caratteri (il backend ignora le più corte,
+   search_words in sparql.py). Vuoto = valido, per togliere la ricerca. */
+(function () {
+  var q    = document.getElementById('search-q');
+  var bar  = q && q.closest('.search-bar');
+  var form = document.getElementById('facet-form');
+  if (!q || !form) return;
+  function valid() {
+    var v = q.value.trim();
+    return !v || /[\p{L}\p{N}]{3,}/u.test(v);
+  }
+  function update() {
+    var ok = valid();
+    if (bar) {
+      bar.classList.toggle('is-invalid', !ok);                   // tooltip + bottone grigio
+      bar.classList.toggle('is-valid', ok && !!q.value.trim());  // testo nero
+      if (ok) bar.classList.remove('is-error');
+    }
+  }
+  q.addEventListener('input', update);
+  form.addEventListener('submit', function (e) {
+    if (valid()) return;
+    e.preventDefault();
+    update();
+    if (bar) {   // bordo arancione + vibrazione (riavviata a ogni tentativo)
+      bar.classList.remove('is-error'); void bar.offsetWidth; bar.classList.add('is-error');
+    }
+    q.focus();
+  });
+  update();
+})();
+</script>
 <script>
 /* Descrittore card condiviso SSR ↔ infinite scroll */
 const DISPLAY = {{ display | tojson }};
@@ -511,7 +549,7 @@ document.addEventListener('DOMContentLoaded', function () {
     loading = true;
     sentinel.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
     var url = apiBase + window.location.search + (window.location.search ? '&' : '?') + 'offset=' + offset + '&limit=' + limit;
-    fetch(url).then(function (r) { return r.json(); }).then(function (data) {
+    fetch(url).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (data) {
       (data.items || []).forEach(function (item) {
         if (!item || !item.uri) return;
         listEl.appendChild(buildListRow(item));
@@ -522,8 +560,11 @@ document.addEventListener('DOMContentLoaded', function () {
       sentinel.innerHTML = ''; loading = false;
       hydrateThumbs(resultsList);
       hydrateLotCounts(resultsList);
-    }).catch(function () {
-      sentinel.innerHTML = '<span class="text-muted small">Errore caricamento.</span>'; loading = false;
+    }).catch(function (err) {
+      var msg = (err && err.status === 504)
+        ? 'La ricerca richiede troppo tempo. Raffina la richiesta: usa meno parole o aggiungi un filtro.'
+        : 'Errore caricamento.';
+      sentinel.innerHTML = '<span class="text-muted small">' + msg + '</span>'; loading = false;
     });
   }
 

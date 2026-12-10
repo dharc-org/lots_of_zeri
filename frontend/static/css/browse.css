@@ -92,6 +92,7 @@
 .search-bar-wrap { max-width: 740px; width: 100%; padding-bottom: 0.75rem; padding-left: 3rem;; }
 
 .search-bar {
+  position: relative;
   display: flex;
   background: var(--paper-light);
   border: 1px solid var(--gray-1);
@@ -120,6 +121,33 @@
 }
 
 .search-btn[disabled] { background: var(--gray-2); cursor: not-allowed; }
+.search-bar.is-valid input { color: var(--ink); }
+
+/* Ricerca non valida (< 3 lettere): bottone grigio (non disabled: il click deve
+   arrivare al submit per far partire il feedback), tooltip sopra la barra */
+.search-bar.is-invalid .search-btn { background: var(--gray-2); cursor: not-allowed; }
+
+.search-hint {
+  position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 20;
+  padding: 0.3rem 0.6rem;
+  background: var(--paper-light); color: var(--terra);
+  border: 1px solid var(--terra);
+  font-size: var(--fs-small, 0.85rem); border-radius: 2px; white-space: nowrap;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .15s;
+}
+.search-bar.is-invalid:hover .search-hint,
+.search-bar.is-invalid:focus-within .search-hint,
+.search-bar.is-error .search-hint { opacity: 1; visibility: visible; }
+
+/* Tentativo di invio non valido: bordo arancione + vibrazione */
+.search-bar.is-error { border-color: var(--terra); animation: search-shake .35s; }
+@keyframes search-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+@media (prefers-reduced-motion: reduce) { .search-bar.is-error { animation: none; } }
 
 
 /* ── ACTION BAR ────────────────────────────────────────── */

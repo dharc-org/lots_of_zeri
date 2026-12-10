@@ -19,7 +19,10 @@
     clearTimeout(safety);
   }
 
-  document.addEventListener('submit', show, true);   // submit nativi e requestSubmit()
+  // submit nativi e requestSubmit(); dopo gli altri listener: niente barra se un submit è bloccato
+  document.addEventListener('submit', function (e) {
+    setTimeout(function () { if (!e.defaultPrevented) show(); });
+  }, true);
   window.addEventListener('beforeunload', show);     // pill, sort, link, breadcrumbs
   window.addEventListener('pageshow', hide);         // reset (anche da bfcache)
 

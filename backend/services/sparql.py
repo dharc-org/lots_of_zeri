@@ -37,7 +37,8 @@ def iiif_sized(url: Optional[str], height: int) -> Optional[str]:
 class SparqlService:
     """Async HTTP client for QLever/Blazegraph SPARQL endpoint."""
 
-    def __init__(self, host: str, port: int, endpoint: str, named_graph: str, timeout: int = 30):
+    # > timeout di QLever (-s 15s in docker-compose.yml): QLever annulla la query e risponde 429 prima
+    def __init__(self, host: str, port: int, endpoint: str, named_graph: str, timeout: int = 20):
         self.base_url    = f"http://{host}:{port}{endpoint}"
         self.named_graph = named_graph
         self.timeout     = timeout
@@ -63,7 +64,12 @@ class SparqlService:
             return resp.json()
         except httpx.HTTPStatusError as e:
             logger.error(f"SPARQL HTTP {e.response.status_code}: {e.response.text[:400]}")
+            if e.response.status_code == 429:           # QLever: query annullata per timeout
+                raise SparqlTimeout("Query timeout (QLever)") from e
             raise SparqlError(f"Triplestore error {e.response.status_code}") from e
+        except httpx.TimeoutException as e:
+            logger.error(f"SPARQL timeout: {e}")
+            raise SparqlTimeout("Query timeout") from e
         except httpx.RequestError as e:
             logger.error(f"SPARQL connection error: {e}")
             raise SparqlError(f"Cannot connect to triplestore: {e}") from e
@@ -73,6 +79,8 @@ class SparqlService:
     def parse_bindings(self, results: Dict[str, Any]) -> List[Dict[str, str]]:
         rows = []
         for binding in results.get("results", {}).get("bindings", []):
+            if binding is None:     # QLever: MIN/MAX su insieme vuoto → riga null
+                continue
             rows.append({var: cell.get("value", "") for var, cell in binding.items()})
         return rows
 
@@ -198,21 +206,40 @@ class SparqlError(Exception):
     pass
 
 
+class SparqlTimeout(SparqlError):
+    """Query troppo pesante: la UI chiede di raffinare la ricerca."""
+
+
 # ─── Config-Driven Filter Engine ────────────────────────────
+
+MAX_SEARCH_WORDS = 4
+
 
 def search_words(text: Optional[str]) -> str:
     """Testo libero → parole per ql:contains-word: minuscole, solo alfanumeriche
-    (niente injection), tutte in AND, prefix match ('*') sull'ultima."""
-    tokens = re.findall(r"\w+", (text or "").lower())
+    (niente injection), tutte in AND, prefix match ('*') sull'ultima.
+    Titoli interi incollati bloccavano QLever (intersezioni di parole frequenti
+    nel text index unico: 6 parole ~4s per query × ~10 query a pagina). Quindi:
+    via le parole < 3 caratteri ("de", "di", "à") se ne resta qualcuna; max
+    MAX_SEARCH_WORDS = l'ultima (quella che si sta digitando) + le più lunghe."""
+    words = re.findall(r"\w+", (text or "").lower())
+    tokens = [t for t in words if len(t) >= 3] or [t for t in words if len(t) == 2]
     if not tokens:
         return ""
-    tokens[-1] += "*"
+    *rest, last = tokens
+    longest = sorted(range(len(rest)), key=lambda i: -len(rest[i]))[:MAX_SEARCH_WORDS - 1]
+    tokens = [rest[i] for i in sorted(longest)] + [last + "*" if len(last) >= 3 else last]
     return " ".join(tokens)
 
 
-assert search_words('  Sotheby "& Co.\n') == "sotheby co*"
-assert search_words("Café d'Orsay") == "café d orsay*"
+assert search_words('  Sotheby "& Co.\n') == "sotheby*"
+assert search_words("Café d'Orsay") == "café orsay*"
 assert search_words(' "; } ') == ""
+assert search_words("tapisserie à") == "tapisserie*"
+assert search_words("de") == "de"
+assert search_words("Fra Angelico") == "fra angelico*"
+assert search_words("Catalogue de tableaux de premier ordre formant la collection de M. Fréd. Reiset"
+                    ) == "catalogue tableaux collection reiset*"
 
 
 class FilterEngine:
@@ -294,6 +321,13 @@ class FilterEngine:
     def build(self) -> str:
         """Return combined SPARQL filter block."""
         return "\n".join(self._clauses) if self._clauses else ""
+
+    def build_isolated(self, var: str) -> str:
+        """Filtri in una subquery che restituisce solo ?var. Per le faccette: mescolati
+        al corpo della faccetta (es. ricerca testuale + catalogo) QLever sceglieva piani
+        da 20-30s che bloccavano i thread; isolati ~1s, stessi conteggi."""
+        block = self.build()
+        return f"{{ SELECT DISTINCT ?{var} WHERE {{\n{block}\n}} }}" if block else ""
 
     def build_query(self, template: str, limit: int, offset: int, order_by: str = "") -> str:
         """Inject filters + ordering + pagination into a query template.

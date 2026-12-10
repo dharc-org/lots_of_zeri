@@ -4,7 +4,7 @@ services:
 
   # ─── 1. Costruzione indice (eseguito una sola volta) ─────
   qlever-indexer:
-      image: adfreiburg/qlever:latest
+      image: adfreiburg/qlever@sha256:b3468980c2b4b643defbc286c3c45f6b541ca57a2fb5782154d5ba66f7cc0d11   # versione fissa (feb 2026)
       container_name: zac-qlever-indexer
       user: root
       entrypoint: ["bash", "-c"]
@@ -67,7 +67,7 @@ services:
 
   # ─── 2. QLever Server ────────────────────────────────────
   qlever:
-    image: adfreiburg/qlever:latest
+    image: adfreiburg/qlever@sha256:b3468980c2b4b643defbc286c3c45f6b541ca57a2fb5782154d5ba66f7cc0d11   # versione fissa (feb 2026)
     container_name: zac-qlever
     restart: unless-stopped
     user: root
@@ -82,6 +82,7 @@ services:
           -c "1 GB" \
           -e "256 MB" \
           -k 20000 \
+          -s 15s \
           -j 4
     volumes:
       - qlever-index:/index
