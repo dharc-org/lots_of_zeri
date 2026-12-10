@@ -50,4 +50,3 @@ aat:300404514 rdfs:label "Sec. XX" .
 <http://w3id.org/zac/b2248> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/559d9453-8943-4c73-ada0-5726482d6837/manifest> .
 <http://w3id.org/zac/b3522> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/9bf5ea6f-72cd-4d9b-9d7f-5230d72203a8/manifest> .
 <http://w3id.org/zac/83626> <http://www.cidoc-crm.org/cidoc-crm/P138i_has_representation> <https://historica.unibo.it/server/iiif/b96636fd-f4fe-453e-bed1-d481b182f6e8/manifest> .
-
