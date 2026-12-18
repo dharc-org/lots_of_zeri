@@ -694,7 +694,7 @@ results:
     GROUP BY ?ref
 
   lotto: |
-    SELECT ?lot ?title ?rev
+    SELECT ?lot ?title ?rev ?lotSet ?lotIdx
            (SAMPLE(?displayTitle0) AS ?displayTitle)
            (SAMPLE(?label0)        AS ?label)
            (SAMPLE(?img0)          AS ?img)
@@ -706,6 +706,8 @@ results:
       {
         SELECT ?lot (MIN(?titleSort) AS ?title)
                     (MAX(COALESCE(?revFlag, 0)) AS ?rev)
+                    (MIN(?lotSet0) AS ?lotSet)
+                    (MIN(COALESCE(?lotIx, 999999)) AS ?lotIdx)
         WHERE {
           ?lot a la:Set ;
                crm:P1_is_identified_by ?idNode .
@@ -715,12 +717,19 @@ results:
           # confronto sull'id del vocabolario, senza leggere i 670k testi: ~1.8s vs ~6.3s a freddo con STRLEN(STR())
           FILTER(?titleSort != "")
 
-          # set di lotti di cataloghi revisionati: precalcolato da scripts/build_reviewed_sets.py
+          # set di lotti di cataloghi revisionati: precalcolato da scripts/prepare_data.py (1)
           OPTIONAL {
             ?setR crm:P46_is_composed_of ?lot ;
                   crm:P2_has_type zac:reviewed .
             BIND(1 AS ?revFlag)
           }
+          # "In evidenza": raggruppati per set (= catalogo), poi zac:lot_index (intero)
+          OPTIONAL {
+            ?lotSet0 crm:P46_is_composed_of ?lot ;
+                     crm:P2_has_type aat:300411307 .
+          }
+          # zac:lot_index_value = label di zac:lot_index come intero, da scripts/prepare_data.py (2)
+          OPTIONAL { ?lot zac:lot_index_value ?lotIx . }
           {FILTERS}
         }
         GROUP BY ?lot
@@ -764,7 +773,7 @@ results:
       # label resta DENTRO l'OPTIONAL: fuori, con ?auction non legato, abbina tutte le rdfs:label
       BIND(REPLACE(STR(?auction), "^.*/", "") AS ?auctionSlug0)
     }
-    GROUP BY ?lot ?title ?rev
+    GROUP BY ?lot ?title ?rev ?lotSet ?lotIdx
     ORDER BY DESC(?rev) {ORDER}
 
   lotto_count: |
@@ -945,7 +954,9 @@ detail:
           ?lnI crm:P2_has_type zac:lot_number ; rdfs:label ?lotNo .
         }
         BIND(COALESCE(CONCAT(STR(?lotNo), ". ", ?label0), ?label0) AS ?label)
-        BIND(xsd:integer(REPLACE(STR(?lotNo), "^(\\d+).*", "$1")) AS ?lotSort)
+        # ordine = zac:lot_index come intero (scripts/prepare_data.py (2)); senza indice → in fondo
+        OPTIONAL { ?uri zac:lot_index_value ?ix . }
+        BIND(COALESCE(?ix, 999999) AS ?lotSort)
     }
     ORDER BY ?lotSort ?uri
 
@@ -1137,7 +1148,9 @@ detail:
           ?lnI crm:P2_has_type zac:lot_number ; rdfs:label ?lotNo .
         }
         BIND(COALESCE(CONCAT(STR(?lotNo), ". ", ?label0), ?label0) AS ?label)
-        BIND(xsd:integer(REPLACE(STR(?lotNo), "^(\\d+).*", "$1")) AS ?lotSort)
+        # ordine = zac:lot_index come intero (scripts/prepare_data.py (2)); senza indice → in fondo
+        OPTIONAL { ?uri zac:lot_index_value ?ix . }
+        BIND(COALESCE(?ix, 999999) AS ?lotSort)
     }
     ORDER BY ?lotSort ?uri
 
@@ -1250,15 +1263,17 @@ detail:
         ?set a la:Set ;
              crm:P46_is_composed_of <{me}> , ?uri .
 
-        <{me}> crm:P1_is_identified_by ?men .
-          ?men crm:P2_has_type zac:lot_number ;
-               rdfs:label ?meNumL .
-        BIND(xsd:integer(REPLACE(STR(?meNumL), "^(\\d+).*", "$1")) AS ?meNum)
+        # posizione e ordine = zac:lot_index come intero (scripts/prepare_data.py (2)); senza indice → in fondo
+        OPTIONAL { <{me}> zac:lot_index_value ?meIx . }
+        BIND(COALESCE(?meIx, 999999) AS ?meNum)
+        OPTIONAL { ?uri zac:lot_index_value ?ix . }
+        BIND(COALESCE(?ix, 999999) AS ?lotNum)
 
-        ?uri crm:P1_is_identified_by ?idn .
-          ?idn crm:P2_has_type zac:lot_number ;
-               rdfs:label ?lotNumL .
-        BIND(xsd:integer(REPLACE(STR(?lotNumL), "^(\\d+).*", "$1")) AS ?lotNum)
+        # "N. Titolo" — N = label di zac:lot_number così com'è
+        OPTIONAL {
+          ?uri crm:P1_is_identified_by ?idn .
+          ?idn crm:P2_has_type zac:lot_number ; rdfs:label ?lotNumL .
+        }
 
         OPTIONAL { ?uri rdfs:label ?label0 }
         OPTIONAL { ?uri crm:P138i_has_representation ?img }
@@ -1267,7 +1282,7 @@ detail:
         BIND(IF(?uri = <{me}>, "me",
              IF(?lotNum < ?meNum, "prec", "succ")) AS ?pos)
     }
-    ORDER BY ?lotNum
+    ORDER BY ?lotNum ?uri
 
 # ══════════════════════════════════════════════════════════
 # ESPLORA — query di aggregazione piatta per /api/esplora/*

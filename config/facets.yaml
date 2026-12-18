@@ -261,7 +261,7 @@ lotti:
       auction_label: "auctionLabel"
       auction_slug:  "auctionSlug"
     sort_fields:
-      mix:       { order: "ASC(?lot)", label: "In evidenza (Revisionato)" }
+      mix:       { order: "ASC(?lotSet) ASC(?lotIdx) ASC(?lot)", label: "In evidenza (Revisionato)" }
       name_asc:  { order: "ASC(?title)",  label: "Nome A–Z (Revisionato)" }
       name_desc: { order: "DESC(?title) ", label: "Nome Z–A (Revisionato)" }
     default_sort: "mix"
