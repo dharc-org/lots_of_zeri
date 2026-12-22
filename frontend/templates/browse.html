@@ -274,6 +274,13 @@
 
   <div class="zac-catalogue-content">
 
+    {% if active_tab == 'lotti' and items %}
+    <p class="results-note">
+      <i class="ph ph-info" aria-hidden="true"></i>
+      <span>I dati sui lotti sono in corso di revisione e possono contenere errori. <a href="{{ base_path }}/progetto#dati">Stato dei dati <i class="ph ph-arrow-right" aria-hidden="true"></i></a></span>
+    </p>
+    {% endif %}
+
     {% if items %}
     <div id="zac-catalogue-results-list" data-view="list">
 

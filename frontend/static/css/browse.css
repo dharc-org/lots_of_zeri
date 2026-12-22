@@ -576,6 +576,16 @@
   min-width: 0;
 }
 
+/* Avviso sopra i risultati (tab Lotti) */
+.results-note {
+  display: flex; align-items: baseline; gap: 0.5rem;
+  margin: 0 0 1rem;
+  font-family: var(--ff-body); font-size: var(--fs-body-sm);
+  color: var(--ink-light);
+}
+.results-note > .ph { color: var(--terra); }
+.results-note a { color: var(--terra); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+
 /* Toggle vista (regola critica — non spostare) */
 #zac-catalogue-results-list[data-view="list"] .results-grid { display: none; }
 #zac-catalogue-results-list[data-view="grid"] .results-list { display: none; }
@@ -706,7 +716,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, 260px);
   gap: 1.25rem;
-  align-items: start;
+  align-items: stretch;              /* card della stessa riga: stessa altezza */
   justify-content: center;
 }
 
@@ -723,8 +733,7 @@
 .result-card-grid:hover {
   border-color: var(--terra);
   transform: translateY(-2px);
-  border-width: 2px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 0 0 1px var(--terra), 0 4px 10px rgba(0, 0, 0, 0.08);   /* bordo più spesso senza cambiare le misure */
 }
 
 .card-cover { background: var(--paper-dark); overflow: hidden; position: relative; }
@@ -747,9 +756,13 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  flex: 1 1 auto;
 }
 
-.result-card-grid .btn-apri-mini { align-self: flex-end; }
+/* etichette e bottone sempre in fondo alla card, allineati fra loro */
+.result-card-grid .card-badges { margin-top: auto; padding-bottom: 0.6rem; }
+.result-card-grid .btn-apri-mini { align-self: flex-end; margin-top: auto; }
+.result-card-grid .card-badges + .btn-apri-mini { margin-top: 0; }
 /* card senza anno (es. lotti): il bottone segue subito il titolo, serve un po' di aria */
 .result-card-grid .card-title + .btn-apri-mini { margin-top: .75rem; }
 

@@ -32,6 +32,9 @@ Solo libreria standard (l'immagine QLever ha python3 ma non rdflib).
 #     670k lotti costa. Intero precalcolato e attaccato al lotto = nessun cast
 #     e un salto in meno. Label non intera -> saltata e segnalata (il lotto
 #     finisce in fondo all'ordine). La label originale resta com'è.
+#     Catalogo senza alcun zac:lot_index nei dati -> posizione ricavata dal
+#     numero nell'URI del lotto (<catalogo>_lot_<numero>): 1, 2, 3 ... 10, 11;
+#     "12-bis" subito dopo "12"; numeri non leggibili ("I24") in coda.
 ###############################################################################
 """
 import re
@@ -62,6 +65,23 @@ WANTED = {"crm:P2_has_type": P2, "crm:P70_documents": P70, "crm:P16_used_specifi
 TERM = re.compile(r"zac:[^\s,;]+|aat:\d+|<[^>]+>")
 # label del lot_index: "12", "12"^^xsd:..., " 12 " → 12
 INT_LABEL = re.compile(r'^"\s*(\d+)\s*"')
+
+
+# <http://w3id.org/zac/1003_lot_12-bis> → ("1003", "12-bis")
+LOT_IRI = re.compile(r"^<" + re.escape(ZAC) + r"(.+?)_lot_(.+)>$")
+MAX_LOT_NO = 99999                                 # oltre: errore di lettura (es. "70707070...")
+
+
+def lot_sort_key(number: str):
+    """Ordine naturale: 1, 2, 10, 12, 12-bis; non numerici in coda."""
+    m = re.match(r"\d+", number)
+    if m and int(m[0]) <= MAX_LOT_NO:
+        return 0, int(m[0]), number[m.end():]
+    return 1, 0, number
+
+
+assert sorted(["10", "I24", "1", "12-bis", "100", "2", "12", "7070707070"], key=lot_sort_key) \
+    == ["1", "2", "10", "12", "12-bis", "100", "7070707070", "I24"]
 
 
 def iri(term: str) -> str:
@@ -121,6 +141,7 @@ def main():
     types = {AUCTION_T: set(), SET_T: set()}
     # 2. lot_index
     ids_of_lot, index_ids, labels = {}, set(), {}  # id→[lotto] | id tipati lot_index | id→label grezza
+    lots_of_cat = {}                               # catalogo → {numero nell'URI: lotto}
 
     def add(s, p, o):
         if p == P2 and o == REVIEWED:
@@ -154,6 +175,8 @@ def main():
                 s, p, o = parts[0], parts[1], parts[2].rstrip().removesuffix(" .")
                 if p == P1:
                     ids_of_lot.setdefault(o, []).append(s)
+                    if (m := LOT_IRI.match(s)):
+                        lots_of_cat.setdefault(m[1], {})[m[2]] = s
                 elif p == RDFS_LABEL and s.endswith('_index>'):   # solo candidati: le label sono milioni
                     labels[s] = o
                 elif p in (P2, P70, P16):
@@ -173,6 +196,15 @@ def main():
         for lot in ids_of_lot.get(ix, []):
             lot_index[lot] = min(int(m[1]), lot_index.get(lot, 1 << 62))
 
+    # cataloghi senza lot_index: posizione progressiva dal numero di lotto
+    from_number = 0
+    for lots in lots_of_cat.values():
+        if any(lot in lot_index for lot in lots.values()):
+            continue
+        for pos, number in enumerate(sorted(lots, key=lot_sort_key), 1):
+            lot_index[lots[number]] = pos
+            from_number += 1
+
     tmp = OUT.with_suffix(".tmp")
     with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         for st in sorted(sets):
@@ -182,7 +214,8 @@ def main():
     tmp.replace(OUT)                                # niente file a metà se fallisce
     print(f"{OUT}:")
     print(f"  1. {len(sets)} set revisionati ({len(reviewed)} cataloghi revisionati, {p70_parsed} P70)")
-    print(f"  2. {len(lot_index)} lotti con lot_index intero ({len(index_ids)} identificativi lot_index)")
+    print(f"  2. {len(lot_index)} lotti con lot_index intero ({len(index_ids)} identificativi lot_index, "
+          f"{from_number} ricavati dal numero di lotto)")
     if bad:
         print(f"  ATTENZIONE: {len(bad)} lot_index senza label intera (lotti in fondo all'ordine), es. {bad[:5]}")
 

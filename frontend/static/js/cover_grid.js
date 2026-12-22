@@ -5,7 +5,7 @@
 
  */
 
-const GRID_COLS        = 3;
+const GRID_COLS        = 4;
 const GRID_ROWS        = 3;
 const FLIP_INTERVAL_MS = 500;
 

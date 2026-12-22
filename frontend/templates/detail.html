@@ -80,7 +80,7 @@
 
       
   <header class="detail-head {% if not view.has_viewer %}detail-head--no-rule{% endif %}">
-    <h1 class="detail-title">{{ view.title }}</h1>
+    <h1 class="detail-title detail-title--{{ view.kind }}" title="{{ view.title }}">{{ view.title }}</h1>
     {% if view.subtitle %}
       <p class="detail-subtitle">{{ view.subtitle }}</p>
     {% endif %}
@@ -120,7 +120,7 @@
               {# Flag → solo badge (es. revisionato) #}
               {% if 'kind' in f and f.kind == "flag" %}
                 <span class="badge-reviewed">
-                  {% if 'icon' in f %}<i class="{{ f.icon }}"></i> {% endif %}Elaborazione manuale
+                  {% if 'icon' in f %}<i class="{{ f.icon }}"></i> {% endif %}Revisionato da un operatore
                 </span>
 
               {# Contributori: nome + ruolo (nome linkabile a browse se url presente) #}
@@ -206,6 +206,19 @@
 
       {% elif block.vals %}
         {# Carosello: frecce ai lati, sfumatura dove c'è altro, "1–4 di 19" e barra di posizione (script in fondo) #}
+        {% if view.kind == "lotto" and block.card == "lotto" %}
+        {# Ricerca fra i lotti della stessa asta: filtra le schede già presenti nel carosello #}
+        <div class="carousel-search" data-carousel-search>
+          <label class="visually-hidden" for="cerca-{{ block.id }}">Cerca fra i lotti della stessa asta</label>
+          <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+          <input type="text" id="cerca-{{ block.id }}" class="carousel-search-input"
+                 placeholder="Cerca per numero o parola" autocomplete="off">
+          <button type="button" class="carousel-search-clear" aria-label="Cancella la ricerca" hidden>
+            <i class="ph ph-x" aria-hidden="true"></i>
+          </button>
+        </div>
+        <p class="carousel-search-empty" role="status" hidden></p>
+        {% endif %}
         <div class="carousel-shell" data-carousel>
         <button type="button" class="carousel-nav carousel-prev" aria-label="Elementi precedenti" disabled>
           <i class="ph ph-caret-left" aria-hidden="true"></i>
@@ -271,7 +284,8 @@
         </div>
         <div class="carousel-status" hidden>
           <span class="carousel-range"></span>
-          <div class="carousel-progress" aria-hidden="true"><span></span></div>
+          <div class="carousel-progress" role="slider" tabindex="0" aria-label="Scorri il carosello"
+               aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
         </div>
 
       {% endif %}
@@ -304,8 +318,10 @@
     var next   = shell.querySelector('.carousel-next');
     var status = shell.nextElementSibling;
     var range  = status.querySelector('.carousel-range');
-    var bar    = status.querySelector('.carousel-progress span');
-    var cards  = Array.prototype.slice.call(track.children);
+    var rail   = status.querySelector('.carousel-progress');
+    var bar    = rail.querySelector('span');
+    var all    = Array.prototype.slice.call(track.children);
+    var cards  = all;                // schede visibili: tutte, o solo quelle trovate dalla ricerca
     var pending = false;
 
     function pageWidth() {           // scorre di un "gruppo" di schede intere
@@ -314,6 +330,9 @@
       var gap = parseFloat(getComputedStyle(track).columnGap) || 16;
       var w = c.getBoundingClientRect().width + gap;
       return Math.max(1, Math.floor((track.clientWidth + gap) / w)) * w;
+    }
+    function barWidth() {            // proporzionale, ma mai troppo piccola da afferrare
+      return Math.min(rail.clientWidth, Math.max(56, rail.clientWidth * track.clientWidth / track.scrollWidth));
     }
     function update() {
       pending = false;
@@ -332,14 +351,81 @@
         if (mid >= r.left && mid <= r.right) { if (first < 0) first = i; last = i; }
       });
       if (first >= 0) range.textContent = (first + 1) + '–' + (last + 1) + ' di ' + cards.length;
-      bar.style.left  = (track.scrollLeft / track.scrollWidth * 100) + '%';
-      bar.style.width = (track.clientWidth / track.scrollWidth * 100) + '%';
+      var w = barWidth(), pos = Math.min(1, Math.max(0, track.scrollLeft / max));
+      bar.style.width = w + 'px';
+      bar.style.left  = (pos * (rail.clientWidth - w)) + 'px';
+      rail.setAttribute('aria-valuenow', Math.round(pos * 100));
+      rail.setAttribute('aria-valuetext', range.textContent);
     }
     function schedule() { if (!pending) { pending = true; requestAnimationFrame(update); } }
     prev.addEventListener('click', function () { track.scrollBy({ left: -pageWidth(), behavior: 'smooth' }); });
     next.addEventListener('click', function () { track.scrollBy({ left:  pageWidth(), behavior: 'smooth' }); });
     track.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
+
+    /* Barra trascinabile (mouse e dito); un clic sulla barra porta a quel punto */
+    var grab = null;                 // distanza fra il puntatore e il bordo sinistro del cursore
+    function dragTo(x) {
+      var free = rail.clientWidth - bar.offsetWidth;
+      if (free <= 0) return;
+      var p = Math.min(1, Math.max(0, (x - rail.getBoundingClientRect().left - grab) / free));
+      track.scrollLeft = p * (track.scrollWidth - track.clientWidth);
+    }
+    rail.addEventListener('pointerdown', function (e) {
+      if (e.button) return;
+      var b = bar.getBoundingClientRect();
+      grab = (e.clientX >= b.left && e.clientX <= b.right) ? e.clientX - b.left : b.width / 2;
+      rail.setPointerCapture(e.pointerId);
+      shell.classList.add('is-dragging'); rail.classList.add('is-dragging');
+      dragTo(e.clientX);
+    });
+    rail.addEventListener('pointermove', function (e) { if (grab !== null) dragTo(e.clientX); });
+    ['pointerup', 'pointercancel'].forEach(function (ev) {
+      rail.addEventListener(ev, function () {
+        grab = null;
+        shell.classList.remove('is-dragging'); rail.classList.remove('is-dragging');
+      });
+    });
+    rail.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') next.click();
+      else if (e.key === 'ArrowLeft') prev.click();
+      else if (e.key === 'Home') track.scrollTo({ left: 0 });
+      else if (e.key === 'End') track.scrollTo({ left: track.scrollWidth });
+      else return;
+      e.preventDefault();
+    });
+
+    /* Ricerca fra i lotti: numero ("12" → 12, 12-bis, 120…) oppure parole del titolo */
+    var box = shell.parentElement.querySelector('[data-carousel-search]');
+    if (box) {
+      var input = box.querySelector('input');
+      var clear = box.querySelector('.carousel-search-clear');
+      var empty = shell.parentElement.querySelector('.carousel-search-empty');
+      var norm  = function (s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); };
+      var texts = all.map(function (c) { return norm(c.querySelector('.card-title').textContent); });
+      var filter = function () {
+        var q = norm(input.value), words = q.split(' ');
+        var hit = function (t) { return words.every(function (w) { return t.indexOf(w) >= 0; }); };
+        if (/^\d/.test(q) && texts.some(function (t) { return t.indexOf(q) === 0; })) {
+          hit = function (t) { return t.indexOf(q) === 0; };
+        }
+        cards = all.filter(function (c, i) {
+          var ok = !q || hit(texts[i]);
+          c.classList.toggle('is-filtered-out', !ok);
+          return ok;
+        });
+        clear.hidden = !input.value;
+        empty.hidden = cards.length > 0;
+        empty.textContent = cards.length ? '' : 'Nessun lotto di questa asta corrisponde a «' + input.value.trim() + '».';
+        shell.hidden = !cards.length;
+        var cur = q ? null : track.querySelector('#entita-corrente');   // ricerca vuota → si torna al lotto aperto
+        track.scrollTo({ left: cur ? cur.offsetLeft - track.offsetLeft - (track.clientWidth - cur.offsetWidth) / 2 : 0, behavior: 'instant' });
+        update();
+      };
+      input.addEventListener('input', filter);
+      input.addEventListener('keydown', function (e) { if (e.key === 'Escape') { input.value = ''; filter(); } });
+      clear.addEventListener('click', function () { input.value = ''; filter(); input.focus(); });
+    }
     update();
   });
 </script>
