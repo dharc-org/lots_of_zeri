@@ -53,14 +53,13 @@ eventi_asta:
       reviewed: "reviewed"
 
     # Ordinamento — chiave param "sort" → frammento SPARQL ORDER BY
+    # !BOUND(...): aste senza casa d'asta / collezione in fondo
     sort_fields:
-      lots_asc:  { order: "ASC(?lotCount) ASC(?auctionLabel)",  label: "N. lotti ↑ (Revisionati)" }
-      lots_desc: { order: "DESC(?lotCount) DESC(?auctionLabel)", label: "N. lotti ↓ (Revisionati)" }
       date_asc:  { order: "ASC(?yearLabel) ASC(?auctionLabel)",  label: "Data ↑ crescente" }
       date_desc: { order: "DESC(?yearLabel) DESC(?auctionLabel)", label: "Data ↓ decrescente" }
-      name_asc:  { order: "ASC(?auctionLabel)",  label: "Nome A–Z" }
-      name_desc: { order: "DESC(?auctionLabel)", label: "Nome Z–A" }
-    default_sort: "lots_desc"
+      house_asc: { order: "ASC(!BOUND(?houseLabel)) ASC(LCASE(?houseLabel)) ASC(?yearLabel)", label: "Casa d'asta A–Z" }
+      coll_asc:  { order: "ASC(!BOUND(?collLabel)) ASC(LCASE(?collLabel)) ASC(?yearLabel)",   label: "Collezione A–Z" }
+    default_sort: "date_asc"
 
     # Export CSV/JSON
     export_filename: "zac_aste"
@@ -162,8 +161,8 @@ cataloghi:
     sort_fields:
       date_asc:  { order: "ASC(?year) ASC(?docId)",   label: "Data ↑ crescente" }
       date_desc: { order: "DESC(?year) DESC(?docId)",  label: "Data ↓ decrescente" }
-      name_asc:  { order: "ASC(?title) ASC(?docId)",   label: "Nome A–Z" }
-      name_desc: { order: "DESC(?title) DESC(?docId)", label: "Nome Z–A" }
+      name_asc:  { order: "ASC(?titleSort) ASC(?docId)",   label: "Titolo A–Z" }
+      name_desc: { order: "DESC(?titleSort) DESC(?docId)", label: "Titolo Z–A" }
     default_sort: "date_asc"
 
     # Export CSV/JSON
@@ -261,9 +260,11 @@ lotti:
       auction_label: "auctionLabel"
       auction_slug:  "auctionSlug"
     sort_fields:
-      mix:       { order: "ASC(?lotSet) ASC(?lotIdx) ASC(?lot)", label: "In evidenza (Revisionato)" }
-      name_asc:  { order: "ASC(?title)",  label: "Nome A–Z (Revisionato)" }
-      name_desc: { order: "DESC(?title) ", label: "Nome Z–A (Revisionato)" }
+    # la query mette sempre prima i lotti revisionati (ORDER BY DESC(?rev) {ORDER})
+      mix:       { order: "ASC(?lotSet) ASC(?lotIdx) ASC(?lot)", label: "Rilevanza" }
+      lot_num:   { order: "ASC(?lotIdx) ASC(?lot)", label: "Numero lotto" }
+      name_asc:  { order: "ASC(?title)",  label: "Titolo A–Z" }
+      name_desc: { order: "DESC(?title) ", label: "Titolo Z–A" }
     default_sort: "mix"
     export_filename: "zac_lotti"
 

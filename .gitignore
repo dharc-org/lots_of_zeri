@@ -28,3 +28,6 @@ __pycache__/main.cpython-311.pyc
 *.pyc
 
 .env
+
+new_lots_chuncks
+old_lots_chuncks

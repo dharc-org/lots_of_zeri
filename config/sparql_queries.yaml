@@ -469,10 +469,18 @@ filter_snippets:
       VALUES ?obj_type_f { {values_clause} }
 
   # Ricerca libera per parola chiave — usata dalla barra di ricerca
-  # Effettua la corrispondenza su: titoli (primario e secondario), casa d'asta, autori, luogo dell'asta
+  # Effettua la corrispondenza su: titoli (primario e secondario), casa d'asta, autori, luogo dell'asta,
+  # n. inventario e collocazione, titolo del volume superiore (opere in più volumi), collezioni in vendita
   cataloghi___search:
     text_search: |
       { ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel . ?doc crm:P102_has_title/rdfs:label ?searchLabel }
+      UNION { ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel . ?doc crm:P48_has_preferred_identifier/rdfs:label ?searchLabel }
+      UNION { ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel . ?doc crm:P148i_is_component_of/rdfs:label ?searchLabel }
+      UNION {
+        ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel .
+        ?doc crm:P70_documents/crm:P16_used_specific_object ?srchColl .
+        ?srchColl a crm:E78_Curated_Holding ; rdfs:label ?searchLabel .
+      }
       UNION { ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel . ?doc crm:P94i_was_created_by/crm:P14_carried_out_by/rdfs:label ?searchLabel }
       UNION {
         ?srchText ql:contains-word "{text_value}" ; ql:contains-entity ?searchLabel .
@@ -554,6 +562,7 @@ results:
            (MIN(?houseLabel0)   AS ?houseLabel)
            (MIN(?yearLabel0)    AS ?yearLabel)
            (MIN(?placeLabel0)   AS ?placeLabel)
+           (MIN(?collLabel0)    AS ?collLabel)
            (SAMPLE(?lotCount0)  AS ?lotCount)
 
     WHERE {
@@ -573,6 +582,10 @@ results:
       OPTIONAL {
         ?auction crm:P7_took_place_at ?place .
         ?place rdfs:label ?placeLabel0 .
+      }
+      OPTIONAL {
+        ?auction crm:P16_used_specific_object ?collS .
+        ?collS a crm:E78_Curated_Holding ; rdfs:label ?collLabel0 .
       }
 
       OPTIONAL {
@@ -623,13 +636,18 @@ results:
            (SAMPLE(?illustrated0) AS ?illustrated)
     WHERE {
         {
-          SELECT ?doc (MIN(?y) AS ?year) (MIN(?id) AS ?docId)
+          SELECT ?doc (MIN(?y) AS ?year) (MIN(?id) AS ?docId) (MIN(LCASE(?t)) AS ?titleSort)
           WHERE {
             ?doc a crm:E31_Document ;
                  crm:P2_has_type aat:300026068 .
             OPTIONAL {
               ?doc crm:P94i_was_created_by ?creation .
               ?creation crm:P82_at_some_time_within ?y .
+            }
+            # titolo nella subquery: ORDER BY + LIMIT stanno qui, ?title esterno non è ancora legato
+            OPTIONAL {
+              ?doc crm:P102_has_title ?tnS .
+              ?tnS crm:P2_has_type zac:primary_title ; rdfs:label ?t .
             }
             OPTIONAL {
               ?doc crm:P48_has_preferred_identifier ?idNode .
@@ -670,7 +688,7 @@ results:
           ?doc crm:P2_has_type zac:reviewed 
         }, "true", "false") AS ?reviewed)
     }
-    GROUP BY ?doc ?year ?docId ?zeriUrl ?reviewed
+    GROUP BY ?doc ?year ?docId ?titleSort ?zeriUrl ?reviewed
     ORDER BY {ORDER}
 
   catalogo_count: |
